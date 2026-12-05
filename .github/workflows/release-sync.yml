@@ -1,0 +1,59 @@
+name: Release LearnHarness sync
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/release-sync.yml
+      - sync-plugin/sync.patch
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      UPSTREAM_COMMIT: 55cd32f3639aa44040b4c7e00c19742b5b9e564c
+      RELEASE_TAG: sync-0.1.0-1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Patch, test and package sync
+        shell: bash
+        run: |
+          mkdir upstream release staging
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://codeload.github.com/SmitMachhi/learnharness-github-sync/tar.gz/$UPSTREAM_COMMIT" \
+            --output "$RUNNER_TEMP/upstream.tar.gz"
+          tar -xzf "$RUNNER_TEMP/upstream.tar.gz" --strip-components=1 -C upstream
+          cd upstream
+          git apply --check ../sync-plugin/sync.patch
+          git apply ../sync-plugin/sync.patch
+          node -e 'const fs = require("node:fs"); const manifest = JSON.parse(fs.readFileSync("manifest.json")); manifest.version = "0.1.0-pdf-study.1"; fs.writeFileSync("manifest.json", JSON.stringify(manifest, null, 2) + "\n");'
+          tar --exclude=.git -czf ../release/learnharness-github-sync-source.tar.gz .
+          node --experimental-transform-types --disable-warning=ExperimentalWarning --test tests/*.test.ts
+          npm ci --ignore-scripts
+          npm run build
+          mkdir -p ../staging/github-sync
+          cp -R dist ../staging/github-sync/
+          cd ../staging
+          zip -qr ../release/learnharness-github-sync.zip github-sync
+          cd ../release
+          unzip -t learnharness-github-sync.zip
+          sha256sum learnharness-github-sync.zip learnharness-github-sync-source.tar.gz > SHA256SUMS
+      - name: Publish tested plugin and corresponding source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$RELEASE_TAG" release/* \
+            --target "$GITHUB_SHA" \
+            --title 'LearnHarness GitHub Sync for Mac and Windows' \
+            --notes 'Community build based on SmitMachhi/learnharness-github-sync v0.1.0 (AGPL-3.0). Includes the polling fix from upstream PR #1 by pluxury-mp4, private encrypted linking, and a cross-platform ZIP. The source archive includes the complete patched plugin and build scripts.'
