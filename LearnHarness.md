@@ -8,11 +8,11 @@
 
 ## Beide computers gebruiken
 
-Gebruik op beide toestellen LearnHarness 0.7.0 of nieuwer met **GitHub Sync 0.1.1** uit deze studierepo. De plug-in synchroniseert LearnHarness-sessies, de kennisgrafiek en kaartjes via je eigen versleutelde privérepository. Je bewaart de pdf apart. [Download de plug-in voor Mac en Windows](https://github.com/HenryBuyssieBE/learnharness-pdf-study/releases/tag/sync-0.1.1-1)
+Gebruik op beide toestellen LearnHarness 0.7.0 of nieuwer met **GitHub Sync 0.1.2** uit deze studierepo. De plug-in bewaart studiepunten op je toestel en synchroniseert ze samen met sessies, kennisgrafiek en kaartjes via je eigen versleutelde privérepository. Je bewaart de pdf apart. [Download de plug-in voor Mac en Windows](https://github.com/HenryBuyssieBE/learnharness-pdf-study/releases/tag/sync-0.1.2-1)
 
 ### Eenmalige installatie
 
-1. Download `learnharness-github-sync.zip` en pak hem uit. Open in LearnHarness **Settings → Community plugins** en open de map die daar staat. Plaats de uitgepakte map `github-sync` daarin, zodat `github-sync/dist/manifest.json` bestaat. Heb je al een versie geïnstalleerd? Sluit LearnHarness volledig af en vervang alleen de map `github-sync/dist`. Open LearnHarness opnieuw, klik op **Refresh** en schakel **GitHub Sync** in. Controleer of versie **0.1.1** wordt getoond. [Download](https://github.com/HenryBuyssieBE/learnharness-pdf-study/releases/download/sync-0.1.1-1/learnharness-github-sync.zip)
+1. Download `learnharness-github-sync.zip` en pak hem uit. Open in LearnHarness **Settings → Community plugins** en open de map die daar staat. Plaats de uitgepakte map `github-sync` daarin, zodat `github-sync/dist/manifest.json` bestaat. Heb je al een versie geïnstalleerd? Sluit LearnHarness volledig af en vervang alleen de map `github-sync/dist`. Zo blijft je gekoppelde repo behouden. Open LearnHarness opnieuw, klik op **Refresh** en schakel **GitHub Sync** in. Controleer of versie **0.1.2** wordt getoond. [Download](https://github.com/HenryBuyssieBE/learnharness-pdf-study/releases/download/sync-0.1.2-1/learnharness-github-sync.zip)
 2. Maak op je eigen GitHub-account een lege **privé**repository, bijvoorbeeld `learnharness-study-sync`. Laat GitHub beginnen met een lege repo zonder README, licentie of gitignore. Als je de oude plug-in al aan een onversleutelde repo had gekoppeld, verbreek die koppeling in de instellingen en gebruik deze nieuwe lege repo. [Nieuwe privérepository](https://github.com/new)
 3. Maak een **fine-grained personal access token** voor alleen die repo. Kies bij **Repository permissions → Contents** voor **Read and write**. Bewaar het token in je wachtwoordmanager. [GitHub-token aanmaken](https://github.com/settings/personal-access-tokens/new)
 4. Open op je eerste toestel **Settings → GitHub Sync → Connect with token**. Vul `jouwnaam/learnharness-study-sync` in. Vul een wachtwoord tweemaal in onder **Encrypt before first upload**. Klik op **Link & sync**. Bewaar het wachtwoord in je wachtwoordmanager.
@@ -20,6 +20,8 @@ Gebruik op beide toestellen LearnHarness 0.7.0 of nieuwer met **GitHub Sync 0.1.
 
 ### Verder studeren op een ander toestel
 
-Wacht tot de coach klaar is. Klik op **Sync now** en wacht op de bevestiging. Open LearnHarness op het andere toestel, klik opnieuw op **Sync now** en daarna op **Reload window** als dat verschijnt. Open dezelfde sessie en controleer bij de eerste wissel of je laatste bladzijde zichtbaar is. Herstart LearnHarness als bijgewerkte kaartjes pas daarna verschijnen.
+Zeg **Ik stop voor vandaag** en wacht op de bevestiging dat je studiepunt bewaard is. Klik op **Sync now**. Open LearnHarness op het andere toestel, klik opnieuw op **Sync now** en daarna op **Reload window** als dat verschijnt. Open een bestaande of nieuwe Teach-sessie en zeg **Ik wil verder studeren**. Controleer bij de eerste wissel of de coach vanaf je laatste studiepunt verdergaat.
+
+Studeerde je al met versie 0.1.1? Open na de upgrade de oude sessie en typ **Bewaar waar ik in deze les gebleven ben**. De coach gebruikt de bevestigde voortgang uit je gesprek. Daarna kun je in een nieuwe sessie verder.
 
 Bewaar je pdf apart op beide computers, bijvoorbeeld via toegestane opslag zoals OneDrive. Download het bestand lokaal als het alleen online staat. Voeg het op je tweede toestel opnieuw toe via **paperclip → Files** in het bericht waarmee je verdergaat. Zo heeft LearnHarness het juiste lokale bestandspad. [Hoe LearnHarness pdf’s opent](https://github.com/amosblomqvist/learnharness/blob/main/docs/getting-started.md#use-local-files-in-a-session)
