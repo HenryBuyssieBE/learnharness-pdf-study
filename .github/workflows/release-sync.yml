@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 10
     env:
       UPSTREAM_COMMIT: 55cd32f3639aa44040b4c7e00c19742b5b9e564c
-      RELEASE_TAG: sync-0.1.0-1
+      RELEASE_TAG: sync-0.1.1-1
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -36,7 +36,7 @@ jobs:
           cd upstream
           git apply --check ../sync-plugin/sync.patch
           git apply ../sync-plugin/sync.patch
-          node -e 'const fs = require("node:fs"); const manifest = JSON.parse(fs.readFileSync("manifest.json")); manifest.version = "0.1.0-pdf-study.1"; fs.writeFileSync("manifest.json", JSON.stringify(manifest, null, 2) + "\n");'
+          node -e 'const fs = require("node:fs"); const manifest = JSON.parse(fs.readFileSync("manifest.json")); manifest.version = "0.1.1"; fs.writeFileSync("manifest.json", JSON.stringify(manifest, null, 2) + "\n");'
           tar --exclude=.git -czf ../release/learnharness-github-sync-source.tar.gz .
           node --experimental-transform-types --disable-warning=ExperimentalWarning --test tests/*.test.ts
           npm ci --ignore-scripts
