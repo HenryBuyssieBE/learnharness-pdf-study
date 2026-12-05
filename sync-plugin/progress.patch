@@ -1,0 +1,118 @@
+--- a/src/backend.ts
++++ b/src/backend.ts
+@@ -17,6 +17,7 @@
+ import * as os from "node:os";
+ import * as path from "node:path";
+ import { randomUUID } from "node:crypto";
++import { registerStudyProgress, STUDY_PROGRESS_DIRECTORY } from "./study-progress.ts";
+ import type { PluginBackendContext } from "learnharness-plugin-api";
+ 
+ /** Optional host lifecycle primitives (used automatically when LearnHarness exposes ctx.host; degrades cleanly on stock v0.7.0). */
+@@ -265,7 +266,7 @@
+ 			if (!rel) continue;
+ 			const abs = path.join(absDir, entry.name);
+ 			if (entry.isDirectory()) {
+-				if (!relPrefix && !["chats", "jobs", "graph", "prompts", "themes", "core-plugin-data"].includes(entry.name)) {
++				if (!relPrefix && !["chats", "jobs", "graph", "prompts", "themes", "core-plugin-data", STUDY_PROGRESS_DIRECTORY].includes(entry.name)) {
+ 					continue;
+ 				}
+ 				if (rel === "core-plugin-data/coding-questions/test-runs") continue;
+@@ -1266,6 +1267,7 @@
+ }
+ 
+ export function activate(ctx: PluginBackendContext): () => void {
++	registerStudyProgress(ctx);
+ 	const hostControl = (ctx as PluginBackendContext & { host?: PluginHostControl }).host;
+ 	const controller = createSyncController({
+ 		learningDirectory: ctx.learning.directory,
+--- a/src/merge.ts
++++ b/src/merge.ts
+@@ -1,3 +1,4 @@
++import { isStudyProgressPath } from "./study-progress.ts";
+ /**
+  * Pure LearnHarness sync policy, 3-way domain merge, settings split, schema
+  * version guard, and optional client-side AES-256-GCM encryption.
+@@ -124,7 +125,7 @@
+ export function isAllowedSyncPath(raw: string): boolean {
+ 	const rel = normalizeRelPath(raw);
+ 	if (!rel) return false;
+-	if (rel === "settings.json") return true;
++	if (rel === "settings.json" || isStudyProgressPath(rel)) return true;
+ 	if (GRAPH_LEDGERS.has(rel) || GRAPH_JSON_FILES.has(rel) || CORE_PLUGIN_SETTINGS.has(rel)) return true;
+ 	if (rel === "core-plugin-data/flashcards/flashcards.json") return true;
+ 
+--- a/tests/chaos.test.ts
++++ b/tests/chaos.test.ts
+@@ -761,6 +761,8 @@
+ 			learning: { directory: device.learningDir, listSessions: () => [] },
+ 			signal: new AbortController().signal,
+ 			events: { emit() {} },
++			registerInstructions() {},
++			registerTools() {},
+ 			handle: (name: string, handler: (input: unknown) => unknown) => handlers.set(name, handler),
+ 		} as Parameters<typeof activate>[0]));
+ 		return async (name: string, input: unknown = {}) => handlers.get(name)!(input);
+@@ -802,3 +804,63 @@
+ 		second.cleanup();
+ 	}
+ });
++
++
++it("resumes a checkpoint in a new session after encrypted cross-device sync", async () => {
++	const github = createFakeGitHubServer();
++	const mac = makeDevice("MacProfile", github, { omitHost: true });
++	const pc = makeDevice("WindowsProfile", github, { omitHost: true });
++	const passphrase = "checkpoint-test-fixture";
++	const topic = "Study topic";
++	const position = "Confirmed page 7";
++	const checkpoint = { topic, position, nextStep: "Read page 8" };
++	const cleanup: Array<() => void> = [];
++	function tools(device: typeof mac, sessionId: string) {
++		let registered!: { create(context: { chatId: string }): Array<{ name: string; execute(id: string, input: unknown): Promise<{ content: Array<{ text: string }> }> }> };
++		cleanup.push(activate({
++			dataDirectory: device.pluginDataDir,
++			learning: { directory: device.learningDir, listSessions: () => [] },
++			signal: new AbortController().signal,
++			events: { emit() {} },
++			registerInstructions() {},
++			registerTools(contribution: typeof registered) { registered = contribution; },
++			handle() {},
++		} as unknown as Parameters<typeof activate>[0]));
++		return async (name: string, input: unknown) => {
++			const tool = registered.create({ chatId: sessionId }).find(candidate => candidate.name === name)!;
++			const result = await tool.execute("fixture-tool-call", input);
++			return JSON.parse(result.content[0]!.text);
++		};
++	}
++	const originalFetch = globalThis.fetch;
++	try {
++		globalThis.fetch = github.fetchImpl;
++		const first = tools(mac, "first-lesson");
++		assert.equal((await first("save_study_progress", checkpoint)).saved, true);
++		const localResume = tools(mac, "new-lesson");
++		assert.equal((await localResume("read_study_progress", { topic })).checkpoints[0].position, position);
++		await mac.ctrl.connectPat("mock-mac");
++		await mac.ctrl.createAndLinkRepo("checkpoint-sync");
++		await mac.ctrl.sync({ initialEncryption: createEncryptionMeta(passphrase) });
++		const remote = github.headFiles("alice", "checkpoint-sync");
++		const checkpointBlob = [...remote].find(([name]) => name.startsWith("study-progress/"))?.[1];
++		assert.equal(checkpointBlob?.subarray(0, 4).toString(), "LHS1");
++		assert.equal(checkpointBlob?.includes(Buffer.from(position)), false);
++		const resume = tools(pc, "windows-new-lesson");
++		assert.deepEqual((await resume("read_study_progress", {})).checkpoints, []);
++		await pc.ctrl.connectPat("mock-pc");
++		await pc.ctrl.linkExistingRepo("alice/checkpoint-sync");
++		await pc.ctrl.setEncryption({ enabled: true, passphrase });
++		await pc.ctrl.sync();
++		assert.equal((await resume("read_study_progress", {})).checkpoints[0].nextStep, "Read page 8");
++		await resume("save_study_progress", { topic: "Another subject", position: "Started", nextStep: "Review notes" });
++		await pc.ctrl.sync();
++		await mac.ctrl.sync();
++		assert.equal((await localResume("read_study_progress", {})).checkpoints.length, 2);
++	} finally {
++		for (const dispose of cleanup) dispose();
++		globalThis.fetch = originalFetch;
++		mac.cleanup();
++		pc.cleanup();
++	}
++});
