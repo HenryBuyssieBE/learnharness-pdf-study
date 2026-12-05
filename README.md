@@ -1,24 +1,25 @@
 # Studeren met een pdf in LearnHarness
 
-Geef je leercoach een pdf met de leerstof. De coach maakt een overzicht per hoofdstuk, helpt je in kleine stukken leren en houdt bij op welke bladzijde je verdergaat. Je oefent onderweg door antwoorden in je eigen woorden te geven.
+Leer in kleine stappen en oefen door antwoorden in je eigen woorden te geven. Je kunt starten met een pdf. Voor een volgende sessie kun je ook vertrekken van notities, een artikel of een vraag.
+
+[Laat je AI-assistent LearnHarness voor je instellen](INSTALLATIEPROMPT.md)
 
 ## Zo studeer je
 
-1. Open **LearnHarness → Teach** en voeg je pdf toe met de paperclip.
-2. Plak [Leercoach.txt](Leercoach.txt) in je eerste bericht. Voeg toe **Ik wil deze pdf stap voor stap leren. Help me starten.**
-3. Zeg **Ik stop voor vandaag** wanneer je klaar bent. De coach bewaart in het gesprek waar je bent gestopt, één herhaalvraag en wat je de volgende keer doet.
-4. Wissel je van computer? Klik na je sessie op **Sync now** en wacht op de bevestiging. Klik op je andere computer opnieuw op **Sync now**, open dezelfde sessie en zeg **Ik wil verder studeren**. Voeg de pdf daar opnieuw toe als LearnHarness het bestand nog niet kan openen.
+1. Open **LearnHarness → Teach**. Voeg je pdf toe via **paperclip → Files**. Voor een ander soort les kun je je vraag typen, tekst plakken of een bron toevoegen.
+2. Plak [Leercoach.txt](Leercoach.txt) in je eerste bericht. Voeg bijvoorbeeld toe **Ik wil deze pdf stap voor stap leren. Help me starten.**
+3. Zeg **Ik stop voor vandaag** wanneer je klaar bent. De coach bewaart in het gesprek waar je bent gestopt, wat je kunt herhalen en wat je de volgende keer doet. Open dezelfde sessie op dit toestel om verder te gaan.
 
 [LearnHarness installeren en instellen op twee toestellen](LearnHarness.md)
 
 ## Voor wie de installatie doet
 
-Haal deze sjablonen op via **Code → Open with GitHub Desktop** om de repo te klonen, of via **Code → Download ZIP**. Maak voor synchronisatie een aparte privérepository op je eigen GitHub-account. Lesmateriaal en voortgang horen in LearnHarness en in je eigen privéopslag. De openbare repo bevat de algemene instructies en sjablonen.
+Haal deze sjablonen op via **Code → Open with GitHub Desktop** om de repo te klonen, of via **Code → Download ZIP**. De openbare repo bevat algemene instructies en sjablonen. Bewaar je lesmateriaal en voortgang in LearnHarness en in je eigen privéopslag.
 
-## Voor je met het echte materiaal begint
+## Wisselen tussen computers
 
-Probeer het eerst met een korte pdf met tekst die je kunt selecteren. Pauzeer na één onderdeel. Open dezelfde sessie op je tweede toestel en controleer of je je laatste bladzijde kunt terugvinden en de coach een nieuwe paragraaf uit de pdf kan openen. Als de coach een gescande bladzijde of figuur niet kan lezen, voeg dan die specifieke bladzijde als afbeelding toe of gebruik een versie met selecteerbare tekst.
+De GitHub Sync-plug-in v0.1.0 kan melden dat je gegevens bijgewerkt zijn terwijl een recentere sessie ontbreekt. Start je echte les op één toestel. Wacht voor synchronisatie van je studievoortgang op een release met de reparatie. [Openstaande reparatie](https://github.com/SmitMachhi/learnharness-github-sync/pull/1)
 
-Gebruik op je werk-pc alleen diensten en lesmateriaal die je werkgever toestaat. Houd vertrouwelijke informatie, zoals gegevens over patiënten of cliënten, buiten externe leerdiensten.
+Gebruik op je werk-pc alleen diensten en lesmateriaal die je werkgever toestaat. LearnHarness kan inhoud uit bestanden naar de gekozen AI-aanbieder sturen. Houd vertrouwelijke gegevens buiten externe leerdiensten.
 
 Wil je je leerplan en voortgang ook als losse bestanden bijhouden? Gebruik het [leerplan](PLAN.md), je [voortgang](PROGRESS.md) en het [sjabloon voor een sessie](templates/sessie.md) in een eigen privémap. Voor dagelijks gebruik volstaat de LearnHarness-sessie als studieverslag.
