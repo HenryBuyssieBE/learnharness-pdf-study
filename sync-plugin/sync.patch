@@ -1,0 +1,232 @@
+--- a/src/backend.ts
++++ b/src/backend.ts
+@@ -582,6 +582,7 @@
+ 					loadedBase.integrityOk &&
+ 					Boolean(loadedBase.meta.commitSha) &&
+ 					loadedBase.meta.commitSha === state.remoteHeadSha &&
++					!state.remoteAhead &&
+ 					Boolean(state.remoteEtag) &&
+ 					!state.encryptionLocked &&
+ 					!state.encryptionMismatch;
+@@ -949,14 +950,22 @@
+ 		}
+ 		const gh = clientFor(creds.token);
+ 		try {
+-			const head = await gh.checkRefHead(before.repo.owner, before.repo.repo, before.repo.branch, before.remoteEtag ?? undefined, signal);
++			const head = await gh.checkRefHead(
++				before.repo.owner,
++				before.repo.repo,
++				before.repo.branch,
++				before.remoteAhead ? undefined : before.remoteEtag ?? undefined,
++				signal,
++			);
+ 			if (head.status === "unchanged") return { ahead: readState().remoteAhead };
+ 			const after = readState();
+-			if (running || after.remoteHeadSha !== before.remoteHeadSha) {
++			if (running || after.remoteHeadSha !== before.remoteHeadSha || !after.repo || repoKeyOf(after.repo) !== repoKeyOf(before.repo)) {
+ 				return { ahead: after.remoteAhead };
+ 			}
+ 			const ahead = head.status === "head" && Boolean(head.commitSha) && head.commitSha !== after.remoteHeadSha;
+-			writeState({ remoteEtag: head.etag ?? null, remoteAhead: ahead });
++			// A 304 during sync reuses the applied snapshot, so its ETag must describe that snapshot.
++			const remoteEtag = head.status === "head" && head.commitSha === after.remoteHeadSha ? head.etag ?? null : null;
++			writeState({ remoteEtag, remoteAhead: ahead });
+ 			return { ahead };
+ 		} catch {
+ 			return { ahead: readState().remoteAhead };
+@@ -1034,12 +1043,13 @@
+ 			return { repo };
+ 		},
+ 
+-		async linkExistingRepo(fullNameInput: string, signal?: AbortSignal) {
++		async linkExistingRepo(fullNameInput: string, signal?: AbortSignal, encryption?: "new" | "existing") {
+ 			const creds = readCreds();
+ 			if (!creds.token) throw new Error("Connect GitHub first.");
+ 			const { owner, repo: repoName } = parseRepoFullName(fullNameInput);
+ 			const gh = clientFor(creds.token);
+ 			const info = await gh.getRepo(owner, repoName, signal);
++			if (!info.isPrivate) throw new Error("Choose a private GitHub repository for study data.");
+ 			const head = await gh.checkRefHead(info.owner, info.repo, info.defaultBranch, undefined, signal);
+ 			let remoteEncrypted = false;
+ 			if (head.status === "head" && head.commitSha) {
+@@ -1054,6 +1064,12 @@
+ 					assertCompatibleManifest(manifest, deps.dataFormats);
+ 					remoteEncrypted = Boolean(manifest.encryption?.enabled);
+ 				}
++			}
++			if (encryption === "new" && head.status !== "empty") {
++				throw new Error("First-time encryption requires an empty private repository. To unlock an encrypted repository, leave the first-time passphrase fields blank.");
++			}
++			if (encryption === "existing" && !remoteEncrypted) {
++				throw new Error("Choose an encrypted repository or enter a passphrase before linking a new empty repository.");
+ 			}
+ 			const repo: SyncRepoConfig = { owner: info.owner, repo: info.repo, branch: info.defaultBranch };
+ 			writeState({
+@@ -1299,25 +1315,17 @@
+ 		const r = record(input);
+ 		return controller.startDeviceLogin(typeof r.clientId === "string" ? r.clientId : undefined, ctx.signal);
+ 	});
+-	ctx.handle("device-poll", async () => {
+-		const res = await controller.pollDeviceLogin(ctx.signal);
+-		if (res.status === "authorized") {
+-			const discovery = await controller.tryAutoDiscoverDefaultRepo(ctx.signal);
+-			return { ...res, ...discovery };
+-		}
+-		return res;
+-	});
++	ctx.handle("device-poll", () => controller.pollDeviceLogin(ctx.signal));
+ 	ctx.handle("device-cancel", () => controller.cancelDeviceLogin());
+-	ctx.handle("connect-pat", async (input) => {
++	ctx.handle("connect-pat", (input) => {
+ 		const r = record(input);
+-		const res = await controller.connectPat(typeof r.token === "string" ? r.token : "", ctx.signal);
+-		const discovery = await controller.tryAutoDiscoverDefaultRepo(ctx.signal);
+-		return { ...res, ...discovery };
++		return controller.connectPat(typeof r.token === "string" ? r.token : "", ctx.signal);
+ 	});
+ 	ctx.handle("create-repo", async (input) => {
+ 		const r = record(input);
+ 		const pass = typeof r.passphrase === "string" && r.passphrase.length > 0 ? r.passphrase : undefined;
+-		const initialEncryption = pass ? createEncryptionMeta(pass) : undefined;
++		if (!pass) throw new Error("Enter a passphrase before creating a sync repository.");
++		const initialEncryption = createEncryptionMeta(pass);
+ 		const created = await controller.createAndLinkRepo(typeof r.name === "string" ? r.name : undefined, ctx.signal);
+ 		const syncResult = await controller.sync({ signal: ctx.signal, initialEncryption });
+ 		return { ...created, syncResult };
+@@ -1326,12 +1334,13 @@
+ 		const r = record(input);
+ 		const pass = typeof r.passphrase === "string" && r.passphrase.length > 0 ? r.passphrase : undefined;
+ 		const initialEncryption = pass ? createEncryptionMeta(pass) : undefined;
+-		const linked = await controller.linkExistingRepo(typeof r.fullName === "string" ? r.fullName : "", ctx.signal);
++		const linked = await controller.linkExistingRepo(
++			typeof r.fullName === "string" ? r.fullName : "",
++			ctx.signal,
++			initialEncryption ? "new" : "existing",
++		);
+ 		if (linked.remoteEncrypted && controller.getStatus().encryptionLocked) {
+ 			return linked;
+-		}
+-		if (initialEncryption && !linked.isEmpty) {
+-			throw new Error("Repository already has data. Link first, then enable encryption from Settings.");
+ 		}
+ 		const syncResult = await controller.sync({ signal: ctx.signal, initialEncryption });
+ 		return { ...linked, syncResult };
+--- a/tests/chaos.test.ts
++++ b/tests/chaos.test.ts
+@@ -20,7 +20,7 @@
+ import * as os from "node:os";
+ import * as path from "node:path";
+ import { describe, it } from "node:test";
+-import { createSyncController } from "../src/backend.ts";
++import { activate, createSyncController } from "../src/backend.ts";
+ import { createGitHubClient, type FetchLike } from "../src/github.ts";
+ import { createEncryptionMeta } from "../src/merge.ts";
+ 
+@@ -310,6 +310,40 @@
+ }
+ 
+ describe("3-device chaos simulator", () => {
++	it("pulls a remote update after polling first detects it", async () => {
++		const server = createFakeGitHubServer();
++		const sender = makeDevice("Sender", server);
++		const receiver = makeDevice("Receiver", server);
++		const chatPath = "chats/chat_poll.json";
++		const chat = { id: "chat_poll", title: "Sync after polling", messages: [] };
++		try {
++			await sender.ctrl.connectPat("tok_sender");
++			await sender.ctrl.createAndLinkRepo("learnharness-data");
++			sender.write(chatPath, JSON.stringify(chat));
++			assert.equal((await sender.ctrl.sync()).status, "synced");
++
++			await receiver.ctrl.connectPat("tok_receiver");
++			await receiver.ctrl.linkExistingRepo("alice/learnharness-data");
++			assert.equal((await receiver.ctrl.sync()).status, "synced");
++			assert.deepEqual(await receiver.ctrl.checkRemoteAhead(), { ahead: false });
++
++			const updatedChat = { ...chat, messages: [{ id: "m1", role: "user", content: "New message" }] };
++			sender.write(chatPath, JSON.stringify(updatedChat));
++			assert.equal((await sender.ctrl.sync()).status, "synced");
++			assert.deepEqual(await receiver.ctrl.checkRemoteAhead(), { ahead: true });
++			assert.deepEqual(await receiver.ctrl.checkRemoteAhead(), { ahead: true });
++
++			const pull = await receiver.ctrl.sync();
++			assert.equal(pull.status, "synced");
++			assert.equal(pull.changedRemote, false);
++			assert.deepEqual(JSON.parse(receiver.read(chatPath)!), updatedChat);
++			assert.deepEqual(await receiver.ctrl.checkRemoteAhead(), { ahead: false });
++		} finally {
++			sender.cleanup();
++			receiver.cleanup();
++		}
++	});
++
+ 	it("handles side-by-side split-brain answers, stale-tab detection, and 422 CAS push races", async () => {
+ 		const server = createFakeGitHubServer();
+ 		const dev1 = makeDevice("WinPC", server);
+@@ -739,3 +773,66 @@
+ 		}
+ 	});
+ });
++
++
++it("signs in without uploading and enforces private encrypted linking", async () => {
++	const github = createFakeGitHubServer();
++	github.seedRepo("alice", "learnharness-data");
++	github.seedRepo("alice", "study-sync");
++	github.seedRepo("alice", "public-starter").private = false;
++	const first = makeDevice("MacProfile", github);
++	const second = makeDevice("WindowsProfile", github);
++	const originalFetch = globalThis.fetch;
++	const chatPath = "chats/study.json";
++	const marker = "Private checkpoint PDF page 7";
++	const chat = { id: "study", title: marker, messages: [] };
++	const passphrase = "test-password-fixture";
++	const disposers: Array<() => void> = [];
++	function connectHandlers(device: typeof first) {
++		const handlers = new Map<string, (input: unknown) => unknown>();
++		disposers.push(activate({
++			dataDirectory: device.pluginDataDir,
++			learning: { directory: device.learningDir, listSessions: () => [] },
++			signal: new AbortController().signal,
++			events: { emit() {} },
++			handle: (name: string, handler: (input: unknown) => unknown) => handlers.set(name, handler),
++		} as Parameters<typeof activate>[0]));
++		return async (name: string, input: unknown = {}) => handlers.get(name)!(input);
++	}
++	try {
++		globalThis.fetch = github.fetchImpl;
++		first.write(chatPath, JSON.stringify(chat));
++		const a = connectHandlers(first);
++		await a("connect-pat", { token: "mock-a" });
++		assert.equal(github.headFiles("alice", "learnharness-data").size, 0);
++		await assert.rejects(() => a("link-repo", { fullName: "alice/public-starter", passphrase }), /private GitHub repository/);
++		await assert.rejects(() => a("link-repo", { fullName: "alice/study-sync" }), /enter a passphrase/i);
++		assert.equal(github.headFiles("alice", "study-sync").size, 0);
++		await a("link-repo", { fullName: "alice/study-sync", passphrase });
++		const ciphertext = github.headFiles("alice", "study-sync").get(chatPath)!;
++		assert.equal(ciphertext.subarray(0, 4).toString(), "LHS1");
++		for (const blob of github.repos.get("alice/study-sync")!.blobs.values()) {
++			assert.equal(blob.includes(Buffer.from(marker)), false);
++		}
++
++		const b = connectHandlers(second);
++		await b("connect-pat", { token: "mock-b" });
++		await b("link-repo", { fullName: "alice/study-sync" });
++		assert.equal(second.read(chatPath), null);
++		await b("set-encryption", { enabled: true, passphrase });
++		assert.deepEqual(JSON.parse(second.read(chatPath)!), chat);
++
++		const updated = { ...chat, messages: [{ id: "next", role: "user", content: "Resume at page 8" }] };
++		second.write(chatPath, JSON.stringify(updated));
++		await b("sync");
++		assert.equal((await first.ctrl.checkRemoteAhead()).ahead, true);
++		assert.equal((await first.ctrl.checkRemoteAhead()).ahead, true);
++		await a("sync");
++		assert.deepEqual(JSON.parse(first.read(chatPath)!), updated);
++	} finally {
++		for (const dispose of disposers) dispose();
++		globalThis.fetch = originalFetch;
++		first.cleanup();
++		second.cleanup();
++	}
++});
