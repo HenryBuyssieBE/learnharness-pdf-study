@@ -18,7 +18,7 @@ Haal deze sjablonen op via **Code → Open with GitHub Desktop** om de repo te k
 
 ## Wisselen tussen computers
 
-De GitHub Sync-plug-in v0.1.0 kan melden dat je gegevens bijgewerkt zijn terwijl een recentere sessie ontbreekt. Start je echte les op één toestel. Wacht voor synchronisatie van je studievoortgang op een release met de reparatie. [Openstaande reparatie](https://github.com/SmitMachhi/learnharness-github-sync/pull/1)
+Installeer op beide computers de [gerepareerde GitHub Sync-plug-in](https://github.com/HenryBuyssieBE/learnharness-pdf-study/releases/tag/sync-0.1.1-1). Na de eenmalige koppeling klik je op **Sync now** voor je van computer wisselt en opnieuw op het andere toestel. Je sessie en opgeslagen voortgang reizen mee. Bewaar je pdf apart en voeg hem op het andere toestel opnieuw toe als dat nodig is. [Installatie en versleutelde koppeling](LearnHarness.md#beide-computers-gebruiken)
 
 Gebruik op je werk-pc alleen diensten en lesmateriaal die je werkgever toestaat. LearnHarness kan inhoud uit bestanden naar de gekozen AI-aanbieder sturen. Houd vertrouwelijke gegevens buiten externe leerdiensten.
 
